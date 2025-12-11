@@ -1,10 +1,8 @@
-// src/order.service.ts
 
 import { type Order, Prisma, PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient()
 
-// Создание заказа
 export async function createOrder(data: {
     customerId: number;
     totalAmount: number;
@@ -40,7 +38,6 @@ export async function createOrder(data: {
     }
 }
 
-// Получение заказа по ID
 export async function getOrderById(id: number): Promise<Order | null> {
     try {
         const order = await prisma.order.findUnique({
@@ -61,7 +58,6 @@ export async function getOrderById(id: number): Promise<Order | null> {
     }
 }
 
-// Обновление статуса заказа
 export async function updateOrderStatus(
     id: number, 
     status: string
@@ -83,7 +79,7 @@ export async function updateOrderStatus(
     }
 }
 
-// Удаление заказа
+
 export async function deleteOrder(id: number): Promise<Order> {
     try {
         const order = await prisma.order.delete({
@@ -98,7 +94,6 @@ export async function deleteOrder(id: number): Promise<Order> {
     }
 }
 
-// Получение всех заказов
 export async function getAllOrders(
 ): Promise<Order[]> {
     try {
@@ -119,7 +114,7 @@ export async function getAllOrders(
     }
 }
 
-// Получение заказов пользователя
+
 export async function getUserOrders(
     customerId: number, 
 ): Promise<Order[]> {
@@ -134,7 +129,6 @@ export async function getUserOrders(
     }
 }
 
-// Получение заказов по статусу
 export async function getOrdersByStatus(
     status: string, 
 ): Promise<Order[]> {

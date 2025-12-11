@@ -1,11 +1,8 @@
-// src/auth.service.ts
-
 
 import { type User, Prisma, PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-// Создание пользователя
 export async function createUser(
     email: string, 
     username: string, 
@@ -34,7 +31,6 @@ export async function createUser(
     }
 }
 
-// Получение пользователя по ID
 export async function getUserById(id: number): Promise<User | null> {
     try {
         const user = await prisma.user.findUnique({
@@ -51,7 +47,6 @@ export async function getUserById(id: number): Promise<User | null> {
     }
 }
 
-// Получение пользователя по email
 export async function getUserByEmail(email: string): Promise<User | null> {
     try {
         const user = await prisma.user.findUnique({
@@ -62,8 +57,6 @@ export async function getUserByEmail(email: string): Promise<User | null> {
         throw new Error("Не удалось получить пользователя.");
     }
 }
-
-// Обновление пользователя
 export async function updateUser(
     id: number, 
     data: Partial<{
@@ -93,7 +86,6 @@ export async function updateUser(
     }
 }
 
-// Обновление адреса пользователя
 export async function updateUserAddress(
     userId: number, 
     address: Record<string, any>
@@ -114,7 +106,7 @@ export async function updateUserAddress(
     }
 }
 
-// Удаление пользователя
+
 export async function deleteUser(id: number): Promise<User> {
     try {
         const user = await prisma.user.delete({
@@ -129,15 +121,11 @@ export async function deleteUser(id: number): Promise<User> {
     }
 }
 
-// Получение всех пользователей
+
 export async function getAllUsers(
-    page: number = 1, 
-    limit: number = 20
 ): Promise<User[]> {
     try {
         const users = await prisma.user.findMany({
-            skip: (page - 1) * limit,
-            take: limit,
             orderBy: { registeredAt: 'desc' },
         });
         return users;
@@ -146,7 +134,7 @@ export async function getAllUsers(
     }
 }
 
-// Получение пользователей по роли
+
 export async function getUsersByRole(role: string): Promise<User[]> {
     try {
         const users = await prisma.user.findMany({

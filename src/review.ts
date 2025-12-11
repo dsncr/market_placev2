@@ -3,7 +3,7 @@ import { updateProductRating } from './product.ts';
 
 const prisma = new PrismaClient();
 
-// Отправка отзыва (ваша существующая функция)
+
 export async function submitReview(
     authorId: number, 
     productId: number, 
@@ -21,7 +21,7 @@ export async function submitReview(
             },
         });
         
-        // Обновляем рейтинг товара
+    
         await updateProductRating(productId);
         
         return review;
@@ -33,7 +33,7 @@ export async function submitReview(
     }
 }
 
-// Получение отзыва по ID
+
 export async function getReviewById(id: number): Promise<Review | null> {
     try {
         const review = await prisma.review.findUnique({
@@ -59,7 +59,7 @@ export async function getReviewById(id: number): Promise<Review | null> {
     }
 }
 
-// Обновление отзыва
+
 export async function updateReview(
     id: number, 
     authorId: number, 
@@ -69,7 +69,7 @@ export async function updateReview(
     }>
 ): Promise<Review> {
     try {
-        // Проверяем, что отзыв принадлежит автору
+        
         const existingReview = await prisma.review.findFirst({
             where: { id, authorId }
         });
@@ -83,7 +83,7 @@ export async function updateReview(
             data,
         });
         
-        // Обновляем рейтинг товара
+   
         await updateProductRating(existingReview.productId);
         
         return review;
@@ -95,10 +95,10 @@ export async function updateReview(
     }
 }
 
-// Удаление отзыва
+
 export async function deleteReview(id: number, authorId: number): Promise<Review> {
     try {
-        // Проверяем, что отзыв принадлежит автору
+      
         const existingReview = await prisma.review.findFirst({
             where: { id, authorId }
         });
@@ -111,7 +111,7 @@ export async function deleteReview(id: number, authorId: number): Promise<Review
             where: { id },
         });
         
-        // Обновляем рейтинг товара
+      
         await updateProductRating(existingReview.productId);
         
         return review;
@@ -123,7 +123,7 @@ export async function deleteReview(id: number, authorId: number): Promise<Review
     }
 }
 
-// Получение всех отзывов товара
+
 export async function getProductReviews(
     productId: number, 
     onlyVerified: boolean = false
@@ -152,17 +152,13 @@ export async function getProductReviews(
     }
 }
 
-// Получение отзывов пользователя
+
 export async function getUserReviews(
     userId: number, 
-    page: number = 1, 
-    limit: number = 20
 ): Promise<Review[]> {
     try {
         const reviews = await prisma.review.findMany({
             where: { authorId: userId },
-            skip: (page - 1) * limit,
-            take: limit,
             orderBy: { createdAt: 'desc' },
             include: {
                 product: {
@@ -179,7 +175,7 @@ export async function getUserReviews(
     }
 }
 
-// Проверка, оставлял ли пользователь отзыв на товар
+
 export async function hasUserReviewedProduct(
     userId: number, 
     productId: number

@@ -1,10 +1,9 @@
-// src/product.service.ts
 
 import { type Product, Prisma, PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-// Создание товара
+
 export async function createProduct(data: {
     title: string;
     description: string;
@@ -42,7 +41,7 @@ export async function createProduct(data: {
     }
 }
 
-// Получение товара по ID
+
 export async function getProductById(id: number): Promise<Product | null> {
     try {
         const product = await prisma.product.findUnique({
@@ -74,7 +73,7 @@ export async function getProductById(id: number): Promise<Product | null> {
     }
 }
 
-// Обновление товара
+
 export async function updateProduct(
     id: number, 
     data: Partial<{
@@ -102,7 +101,6 @@ export async function updateProduct(
     }
 }
 
-// Удаление товара
 export async function deleteProduct(id: number): Promise<Product> {
     try {
         const product = await prisma.product.delete({
@@ -117,7 +115,7 @@ export async function deleteProduct(id: number): Promise<Product> {
     }
 }
 
-// Поиск товаров
+
 export async function searchProducts(
     query: string, 
     minPrice?: number, 
@@ -165,7 +163,7 @@ export async function searchProducts(
     }
 }
 
-// Получение товаров продавца
+
 export async function getProductsBySeller(
     sellerId: number, 
     onlyPublished: boolean = false
@@ -186,7 +184,7 @@ export async function getProductsBySeller(
     }
 }
 
-// Обновление рейтинга товара (вызывается после добавления отзыва)
+
 export async function updateProductRating(productId: number): Promise<Product> {
     try {
         const reviews = await prisma.review.findMany({
