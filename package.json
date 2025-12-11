@@ -1,0 +1,38 @@
+{
+  "name": "course_data_lab",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest",
+    "t:add": "tsx ./utils/new_task.ts",
+    "t:test": "tsx ./utils/test.ts"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.12",
+    "@types/sax": "^1.2.7",
+    "jest": "^30.2.0",
+    "ts-jest": "^29.4.6",
+    "typescript": "~5.8.3",
+    "vite": "^7.0.3",
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.15.15",
+    "@prisma/adapter-libsql": "^7.1.0",
+    "@prisma/client": "^6.17.1",
+    "@xmldom/xmldom": "^0.8.11",
+    "class-transformer": "^0.5.1",
+    "mongodb": "^6.20.0",
+    "prisma": "^6.17.1",
+    "reflect-metadata": "^0.2.2",
+    "sax": "^1.4.1",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.20.3",
+    "xpath": "^0.0.34"
+  }
+}
