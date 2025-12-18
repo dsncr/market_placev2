@@ -3,210 +3,117 @@ import * as authService from '../src/auth.ts';
 
 const prisma = new PrismaClient();
 
-describe('Auth Service', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+describe('Auth Service - Complete Test', () => {
+  beforeAll(async () => {
+    await prisma.user.deleteMany({});
   });
 
-  describe('createUser', () => {
-    it('должен создать пользователя успешно', async () => {
-      const mockUser = {
-        id: 1,
-        email: 'test@example.com',
-        username: 'testuser',
-        password: 'password123',
-        role: 'Customer',
-        phoneNumber: null,
-        addressJson: null,
-        registeredAt: new Date(),
-        lastLoginAt: null,
-      };
+  afterAll(async () => {
+    await prisma.user.deleteMany({});
+    await prisma.$disconnect();
+  });
 
-      (prisma.user.create as jest.Mock).mockResolvedValue(mockUser);
+  test('Test all user functions', async () => {
+    const t = Date.now();
+    
+    const user = await authService.createUser(
+      `user${t}@test.com`,
+      `username${t}`,
+      'password123'
+    );
+    expect(user.email).toBe(`user${t}@test.com`);
+    expect(user.role).toBe('Customer');
 
-      const result = await authService.createUser(
-        'test@example.com',
-        'testuser',
-        'password123'
+    const foundUser = await authService.getUserById(user.id);
+    expect(foundUser?.username).toBe(`username${t}`);
+    expect(foundUser?.id).toBe(user.id);
+
+    const byEmail = await authService.getUserByEmail(`user${t}@test.com`);
+    expect(byEmail?.id).toBe(user.id);
+
+    const updatedUser = await authService.updateUser(user.id, {
+      username: `updated${t}`,
+      phoneNumber: '+1234567890'
+    });
+    expect(updatedUser.username).toBe(`updated${t}`);
+    expect(updatedUser.phoneNumber).toBe('+1234567890');
+
+    const address = { city: 'Moscow', street: 'Lenina 1' };
+    const userWithAddress = await authService.updateUserAddress(user.id, address);
+    expect(userWithAddress.addressJson).toBe(JSON.stringify(address));
+
+    const seller = await authService.createUser(
+      `seller${t}@test.com`,
+      `seller${t}`,
+      'pass456',
+      'Seller'
+    );
+    console.log(seller.role)
+
+    const sellers = await authService.getUsersByRole('Seller');
+    expect(sellers.length).toBe(1);
+    expect(sellers[0].email).toBe(`seller${t}@test.com`);
+
+    const allUsers = await authService.getAllUsers();
+    expect(allUsers.length).toBe(2);
+
+ 
+    expect(allUsers[0].registeredAt.getTime()).toBeGreaterThanOrEqual(allUsers[1].registeredAt.getTime());
+
+    await authService.deleteUser(user.id);
+    const deletedUser = await authService.getUserById(user.id);
+    expect(deletedUser).toBeNull();
+  });
+
+  test('Test error handling', async () => {
+    const t = Date.now();
+    const user = await authService.createUser(
+      `error${t}@test.com`,
+      `erroruser${t}`,
+      'pass'
+    );
+    console.log(user.id)
+    
+    await expect(
+      authService.updateUser(99999, { username: 'test' })
+    ).rejects.toThrow('Пользователь не найден.');
+
+    await expect(
+      authService.deleteUser(99999)
+    ).rejects.toThrow('Пользователь не найден.');
+
+    await expect(
+      authService.updateUserAddress(99999, {})
+    ).rejects.toThrow('Пользователь не найден.');
+
+    const notFound = await authService.getUserById(99999);
+    expect(notFound).toBeNull();
+
+    const notFoundByEmail = await authService.getUserByEmail('nonexistent@test.com');
+    expect(notFoundByEmail).toBeNull();
+
+    const emptyRole = await authService.getUsersByRole('NonExistentRole');
+    expect(emptyRole).toEqual([]);
+  });
+
+  test('Test duplicate handling', async () => {
+    const t = Date.now();
+    
+    await authService.createUser(
+      `dup${t}@test.com`,
+      `dupuser${t}`,
+      'pass'
+    );
+
+    try {
+      await authService.createUser(
+        `dup${t}@test.com`,  
+        `dupuser${t}`,       
+        'pass2'
       );
-
-      expect(result).toEqual(mockUser);
-      expect(prisma.user.create).toHaveBeenCalledWith({
-        data: {
-          email: 'test@example.com',
-          username: 'testuser',
-          password: 'password123',
-          role: 'Customer',
-          phoneNumber: undefined,
-        },
-      });
-    });
-
-    it('должен выбросить ошибку при дублировании email', async () => {
-      const prismaError = {
-        code: 'P2002',
-        message: 'Unique constraint failed',
-      };
-
-      (prisma.user.create as jest.Mock).mockRejectedValue(prismaError);
-
-      await expect(
-        authService.createUser('test@example.com', 'testuser', 'password123')
-      ).rejects.toThrow('Email или имя пользователя уже существуют.');
-    });
-  });
-
-  describe('getUserById', () => {
-    it('должен вернуть пользователя по ID', async () => {
-      const mockUser = {
-        id: 1,
-        email: 'test@example.com',
-        username: 'testuser',
-        products: [],
-        reviews: [],
-        orders: [],
-      };
-
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
-
-      const result = await authService.getUserById(1);
-
-      expect(result).toEqual(mockUser);
-      expect(prisma.user.findUnique).toHaveBeenCalledWith({
-        where: { id: 1 },
-        include: {
-          products: true,
-          reviews: true,
-          orders: true,
-        },
-      });
-    });
-
-    it('должен вернуть null если пользователь не найден', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-
-      const result = await authService.getUserById(999);
-
-      expect(result).toBeNull();
-    });
-  });
-
-  describe('getUserByEmail', () => {
-    it('должен вернуть пользователя по email', async () => {
-      const mockUser = {
-        id: 1,
-        email: 'test@example.com',
-        username: 'testuser',
-      };
-
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
-
-      const result = await authService.getUserByEmail('test@example.com');
-
-      expect(result).toEqual(mockUser);
-    });
-  });
-
-  describe('updateUser', () => {
-    it('должен обновить пользователя', async () => {
-      const mockUpdatedUser = {
-        id: 1,
-        email: 'updated@example.com',
-        username: 'updateduser',
-      };
-
-      (prisma.user.update as jest.Mock).mockResolvedValue(mockUpdatedUser);
-
-      const result = await authService.updateUser(1, {
-        email: 'updated@example.com',
-        username: 'updateduser',
-      });
-
-      expect(result).toEqual(mockUpdatedUser);
-    });
-
-    it('должен выбросить ошибку если пользователь не найден', async () => {
-      const prismaError = {
-        code: 'P2025',
-        message: 'Record not found',
-      };
-
-      (prisma.user.update as jest.Mock).mockRejectedValue(prismaError);
-
-      await expect(
-        authService.updateUser(999, { email: 'test@example.com' })
-      ).rejects.toThrow('Пользователь не найден.');
-    });
-  });
-
-  describe('updateUserAddress', () => {
-    it('должен обновить адрес пользователя', async () => {
-      const address = {
-        street: 'ул. Пушкина',
-        city: 'Москва',
-        zipCode: '123456',
-      };
-
-      const mockUser = {
-        id: 1,
-        addressJson: JSON.stringify(address),
-      };
-
-      (prisma.user.update as jest.Mock).mockResolvedValue(mockUser);
-
-      const result = await authService.updateUserAddress(1, address);
-
-      expect(result.addressJson).toBe(JSON.stringify(address));
-    });
-  });
-
-  describe('deleteUser', () => {
-    it('должен удалить пользователя', async () => {
-      const mockUser = { id: 1, username: 'testuser' };
-      (prisma.user.delete as jest.Mock).mockResolvedValue(mockUser);
-
-      const result = await authService.deleteUser(1);
-
-      expect(result).toEqual(mockUser);
-    });
-  });
-
-  describe('getAllUsers', () => {
-    it('должен вернуть всех пользователей с пагинацией', async () => {
-      const mockUsers = [
-        { id: 1, username: 'user1' },
-        { id: 2, username: 'user2' },
-      ];
-
-      (prisma.user.findMany as jest.Mock).mockResolvedValue(mockUsers);
-
-      const result = await authService.getAllUsers(1, 10);
-
-      expect(result).toEqual(mockUsers);
-      expect(prisma.user.findMany).toHaveBeenCalledWith({
-        skip: 0,
-        take: 10,
-        orderBy: { registeredAt: 'desc' },
-      });
-    });
-  });
-
-  describe('getUsersByRole', () => {
-    it('должен вернуть пользователей по роли', async () => {
-      const mockUsers = [
-        { id: 1, username: 'seller1', role: 'Seller' },
-        { id: 2, username: 'seller2', role: 'Seller' },
-      ];
-
-      (prisma.user.findMany as jest.Mock).mockResolvedValue(mockUsers);
-
-      const result = await authService.getUsersByRole('Seller');
-
-      expect(result).toEqual(mockUsers);
-      expect(prisma.user.findMany).toHaveBeenCalledWith({
-        where: { role: 'Seller' },
-        orderBy: { registeredAt: 'desc' },
-      });
-    });
+      expect(true).toBe(false); 
+    } catch (error: any) {
+      expect(error.message).toContain('уже существуют');
+    }
   });
 });

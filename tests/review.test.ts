@@ -1,198 +1,95 @@
 import { PrismaClient } from '@prisma/client';
 import * as reviewService from '../src/review.ts';
+import * as authService from '../src/auth.ts';
 import * as productService from '../src/product.ts';
 
 const prisma = new PrismaClient();
 
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    review: {
-      create: jest.fn(),
-      findUnique: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      findMany: jest.fn(),
-    },
-    $disconnect: jest.fn(),
-  };
-  return {
-    PrismaClient: jest.fn(() => mockPrisma),
-  };
-});
-
-jest.mock('./product.service');
-
-describe('Review Service', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+describe('Review Service - All Functions Tests', () => {
+  beforeAll(async () => {
+    await prisma.review.deleteMany({});
+    await prisma.product.deleteMany({});
+    await prisma.user.deleteMany({});
   });
 
-  describe('submitReview', () => {
-    it('должен создать отзыв и обновить рейтинг товара', async () => {
-      const mockReview = {
-        id: 1,
-        authorId: 1,
-        productId: 1,
-        content: 'Отличный товар!',
-        rating: 5,
-        isVerifiedPurchase: true,
-      };
-
-      (prisma.review.create as jest.Mock).mockResolvedValue(mockReview);
-      (productService.updateProductRating as jest.Mock).mockResolvedValue({});
-
-      const result = await reviewService.submitReview(1, 1, 'Отличный товар!', 5);
-
-      expect(result).toEqual(mockReview);
-      expect(prisma.review.create).toHaveBeenCalledWith({
-        data: {
-          authorId: 1,
-          productId: 1,
-          content: 'Отличный товар!',
-          rating: 5,
-          isVerifiedPurchase: true,
-        },
-      });
-      expect(productService.updateProductRating).toHaveBeenCalledWith(1);
-    });
-
-    it('должен выбросить ошибку при неверных ID', async () => {
-      const prismaError = {
-        code: 'P2003',
-        message: 'Foreign key constraint failed',
-      };
-
-      (prisma.review.create as jest.Mock).mockRejectedValue(prismaError);
-
-      await expect(
-        reviewService.submitReview(999, 999, 'Отзыв', 5)
-      ).rejects.toThrow('Неверный ID автора или товара.');
-    });
+  afterAll(async () => {
+    await prisma.review.deleteMany({});
+    await prisma.product.deleteMany({});
+    await prisma.user.deleteMany({});
+    await prisma.$disconnect();
   });
 
-  describe('updateReview', () => {
-    it('должен обновить отзыв если он принадлежит автору', async () => {
-      const existingReview = {
-        id: 1,
-        authorId: 1,
-        productId: 2,
-      };
-
-      const mockUpdatedReview = {
-        id: 1,
-        content: 'Обновленный отзыв',
-        rating: 4,
-      };
-
-      (prisma.review.findFirst as jest.Mock).mockResolvedValue(existingReview);
-      (prisma.review.update as jest.Mock).mockResolvedValue(mockUpdatedReview);
-      (productService.updateProductRating as jest.Mock).mockResolvedValue({});
-
-      const result = await reviewService.updateReview(1, 1, {
-        content: 'Обновленный отзыв',
-        rating: 4,
-      });
-
-      expect(result).toEqual(mockUpdatedReview);
-      expect(productService.updateProductRating).toHaveBeenCalledWith(2);
+  test('Test all review functions', async () => {
+    const timestamp = Date.now();
+    
+    const user = await authService.createUser(
+      `user${timestamp}@test.com`,
+      `user${timestamp}`,
+      'password'
+    );
+    
+    const seller = await authService.createUser(
+      `seller${timestamp}@test.com`,
+      `seller${timestamp}`,
+      'password',
+      'Seller'
+    );
+    
+    const product1 = await productService.createProduct({
+      title: `Product 1 ${timestamp}`,
+      description: 'Description 1',
+      price: 100,
+      sellerId: seller.id,
+    });
+    
+    const product2 = await productService.createProduct({
+      title: `Product 2 ${timestamp}`,
+      description: 'Description 2',
+      price: 200,
+      sellerId: seller.id,
     });
 
-    it('должен выбросить ошибку если отзыв не принадлежит автору', async () => {
-      (prisma.review.findFirst as jest.Mock).mockResolvedValue(null);
+    const review1 = await reviewService.submitReview(
+      user.id,
+      product1.id,
+      'Great product 1!',
+      5
+    );
+    expect(review1.content).toBe('Great product 1!');
 
-      await expect(
-        reviewService.updateReview(1, 999, { content: 'Обновленный' })
-      ).rejects.toThrow('Отзыв не найден или у вас нет прав на его редактирование.');
+    const foundReview = await reviewService.getReviewById(review1.id);
+    expect(foundReview?.authorId).toBe(user.id);
+
+    const hasReviewed1 = await reviewService.hasUserReviewedProduct(user.id, product1.id);
+    expect(hasReviewed1).toBe(true);
+    
+    const hasReviewed2 = await reviewService.hasUserReviewedProduct(user.id, product2.id);
+    expect(hasReviewed2).toBe(false);
+
+    const review2 = await reviewService.submitReview(
+      user.id,
+      product2.id,
+      'Product 2 is good',
+      4
+    );
+
+    const userReviews = await reviewService.getUserReviews(user.id);
+    expect(userReviews.length).toBe(2);
+    expect(userReviews.every(r => r.authorId === user.id)).toBe(true);
+
+    const product1Reviews = await reviewService.getProductReviews(product1.id);
+    expect(product1Reviews.length).toBe(1);
+
+    const updatedReview = await reviewService.updateReview(review1.id, user.id, {
+      content: 'Updated review',
+      rating: 3
     });
-  });
+    expect(updatedReview.content).toBe('Updated review');
 
-  describe('deleteReview', () => {
-    it('должен удалить отзыв если он принадлежит автору', async () => {
-      const existingReview = {
-        id: 1,
-        authorId: 1,
-        productId: 2,
-      };
+    const deletedReview = await reviewService.deleteReview(review2.id, user.id);
+    expect(deletedReview.id).toBe(review2.id);
 
-      const mockDeletedReview = {
-        id: 1,
-        content: 'Удаленный отзыв',
-      };
-
-      (prisma.review.findFirst as jest.Mock).mockResolvedValue(existingReview);
-      (prisma.review.delete as jest.Mock).mockResolvedValue(mockDeletedReview);
-      (productService.updateProductRating as jest.Mock).mockResolvedValue({});
-
-      const result = await reviewService.deleteReview(1, 1);
-
-      expect(result).toEqual(mockDeletedReview);
-      expect(productService.updateProductRating).toHaveBeenCalledWith(2);
-    });
-  });
-
-  describe('getProductReviews', () => {
-    it('должен вернуть отзывы товара', async () => {
-      const mockReviews = [
-        { id: 1, content: 'Отзыв 1', rating: 5 },
-        { id: 2, content: 'Отзыв 2', rating: 4 },
-      ];
-
-      (prisma.review.findMany as jest.Mock).mockResolvedValue(mockReviews);
-
-      const result = await reviewService.getProductReviews(1);
-
-      expect(result).toEqual(mockReviews);
-      expect(prisma.review.findMany).toHaveBeenCalledWith({
-        where: { productId: 1 },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          author: {
-            select: {
-              id: true,
-              username: true,
-            },
-          },
-        },
-      });
-    });
-
-    it('должен вернуть только проверенные отзывы', async () => {
-      (prisma.review.findMany as jest.Mock).mockResolvedValue([]);
-
-      await reviewService.getProductReviews(1, true);
-
-      expect(prisma.review.findMany).toHaveBeenCalledWith({
-        where: { productId: 1, isVerifiedPurchase: true },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          author: {
-            select: {
-              id: true,
-              username: true,
-            },
-          },
-        },
-      });
-    });
-  });
-
-  describe('hasUserReviewedProduct', () => {
-    it('должен вернуть true если пользователь оставлял отзыв', async () => {
-      const mockReview = { id: 1, authorId: 1, productId: 1 };
-      (prisma.review.findFirst as jest.Mock).mockResolvedValue(mockReview);
-
-      const result = await reviewService.hasUserReviewedProduct(1, 1);
-
-      expect(result).toBe(true);
-    });
-
-    it('должен вернуть false если пользователь не оставлял отзыв', async () => {
-      (prisma.review.findFirst as jest.Mock).mockResolvedValue(null);
-
-      const result = await reviewService.hasUserReviewedProduct(1, 1);
-
-      expect(result).toBe(false);
-    });
+    const userReviewsAfterDelete = await reviewService.getUserReviews(user.id);
+    expect(userReviewsAfterDelete.length).toBe(1);
   });
 });

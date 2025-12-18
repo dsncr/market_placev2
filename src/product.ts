@@ -126,8 +126,8 @@ export async function searchProducts(
             AND: [
                 {
                     OR: [
-                        { title: { contains: query, mode: 'insensitive' } },
-                        { description: { contains: query, mode: 'insensitive' } },
+                        { title: { contains: query } },
+                        { description: { contains: query } },
                     ]
                 },
                 { isPublished: true }
@@ -159,6 +159,7 @@ export async function searchProducts(
         });
         return products;
     } catch (error) {
+        console.error('Search error:', error);
         throw new Error("Не удалось выполнить поиск товаров.");
     }
 }

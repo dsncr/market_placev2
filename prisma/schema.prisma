@@ -21,7 +21,6 @@ model User {
   password  String
   role          String   @default("Customer")
   phoneNumber   String?
-  addressJson   String?  @map("address") // JSON строка
   registeredAt  DateTime @default(now())
   lastLoginAt   DateTime?
   products      Product[]

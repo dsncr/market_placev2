@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest",
+    "test": "jest",
     "t:add": "tsx ./utils/new_task.ts",
     "t:test": "tsx ./utils/test.ts"
   },
